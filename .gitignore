@@ -1,0 +1,6 @@
+# Downloaded by tools/update-ketcher.py
+/plugin/ketcher/
+/plugin/.ketcher-*/
+# Original local Ketcher copy, not used by the plugin
+/ketcher/
+__pycache__/
