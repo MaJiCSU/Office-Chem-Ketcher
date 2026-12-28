@@ -7,7 +7,8 @@ and spreadsheets using [Ketcher](https://github.com/epam/ketcher). Works offline
 
 You need ONLYOFFICE Desktop Editors. Tested with version 10.0 on Linux.
 
-1. Get the `ketcher-chemistry-<version>.plugin` file.
+1. Download the `ketcher-chemistry-<version>.plugin` file from the
+   [latest release](https://github.com/MaJiCSU/Office-Chem-Ketcher/releases/latest).
 2. In ONLYOFFICE, open **Plugins > Plugin Manager** and choose
    **Install plugin manually**, then pick the file.
 3. Restart ONLYOFFICE.
