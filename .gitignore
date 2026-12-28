@@ -4,3 +4,4 @@
 # Original local Ketcher copy, not used by the plugin
 /ketcher/
 __pycache__/
+/dist/

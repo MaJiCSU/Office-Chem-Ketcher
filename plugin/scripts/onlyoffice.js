@@ -12,6 +12,7 @@
   var redrawButton = document.getElementById('redraw');
   var editedAltText = '';
   var original = null;   // record being edited, null for a new structure
+  var originalWidth = 0; // mm in the document; plugin.info has 0 in reopened spreadsheets
   var loaded = false;    // blocks saving until the existing structure is on the canvas
   var saving = false;
 
@@ -38,16 +39,15 @@
   // Keeps the scale the user chose by resizing, so bond lengths stay the same
   // when atoms are added or removed.
   function scaleFor(result) {
-    var info = plugin.info;
-    if (original && original.natural && info.width > 0)
-      return info.width / original.natural.width;
+    if (original && original.natural && originalWidth > 0)
+      return originalWidth / original.natural.width;
     return Math.min(MM_PER_UNIT, MAX_NEW_WIDTH_MM / result.width);
   }
 
   // Runs once against the selected object, which is the one being edited or
-  // just added. Writes the alt text if given, then resolves with "alt:" + the
-  // current text; anything else means the command did not run.
-  function tryAltText(text) {
+  // just added. Writes the alt text if given, then resolves with the drawing's
+  // { alt, width } as JSON; anything else means the command did not run.
+  function tryDrawing(text) {
     window.Asc.scope.altText = text;
     window.Asc.scope.editorType = plugin.info.editorType;
     return new Promise(function (resolve) {
@@ -60,27 +60,30 @@
         else drawings = Api.GetActiveSheet().GetSelectedDrawings();
         if (!drawings || drawings.length !== 1) return false;
         if (typeof Asc.scope.altText === 'string') drawings[0].SetDescription(Asc.scope.altText);
-        return 'alt:' + (drawings[0].GetDescription() || '');
+        return JSON.stringify({
+          alt: drawings[0].GetDescription() || '',
+          width: drawings[0].GetWidth() / 36000 // EMU to mm
+        });
       }, false, false, resolve);
     });
   }
 
   // ONLYOFFICE drops commands sent while it is still finishing an OLE edit
   // (the callback gets undefined), so repeat until one is confirmed.
-  // Resolves with the alt text, or null if it could not be reached.
-  async function altText(text) {
+  // Resolves with { alt, width in mm }, or null if it could not be reached.
+  async function drawing(text) {
     for (var attempt = 0; attempt < 20; attempt++) {
-      var reply = await tryAltText(text);
-      if (typeof reply === 'string' && reply.indexOf('alt:') === 0) return reply.slice(4);
+      var reply = await tryDrawing(text);
+      if (typeof reply === 'string') return JSON.parse(reply);
       await new Promise(function (resolve) { setTimeout(resolve, 100); });
     }
-    console.warn('Could not access the alt text');
+    console.warn('Could not access the selected drawing');
     return null;
   }
 
   // Offers a redraw if the alt text was edited since the structure was saved.
-  async function checkAltText() {
-    var current = ((await altText()) || '').trim();
+  function checkAltText(alt) {
+    var current = alt.trim();
     if (!current || current === altTextFor(original.smiles)) return;
     editedAltText = current;
     show('The alt text was changed to “' + current + '”. Saving replaces it with the SMILES of this drawing.');
@@ -110,7 +113,7 @@
       resize: info.resize
     };
     await call(editing ? 'EditOleObject' : 'AddOleObject', [param]);
-    await altText(altTextFor(result.smiles));
+    await drawing(altTextFor(result.smiles));
     close();
   }
 
@@ -119,7 +122,11 @@
       await editor.ready();
       if (data) original = await editor.load(data);
       show('');
-      if (original) await checkAltText();
+      var current = original && await drawing();
+      if (current) {
+        originalWidth = current.width;
+        checkAltText(current.alt);
+      }
       loaded = true;
     } catch (e) {
       console.error(e);

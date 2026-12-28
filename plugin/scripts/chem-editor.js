@@ -13,6 +13,10 @@
   var TYPE = 'ketcher-structure';
   var VERSION = 1;
   var READY_TIMEOUT_MS = 60000;
+  // The host makes its PNG copy at the SVG's own size, 96 dpi by default. That
+  // copy is what other programs and exports may show, so ask for a larger one.
+  var IMAGE_SCALE = 4;
+  var MAX_IMAGE_PX = 8000;
 
   function parse(text) {
     var record;
@@ -28,13 +32,20 @@
     return record;
   }
 
-  function svgSize(svg) {
-    var el = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+  // Returns the drawing's natural size and an enlarged copy of the SVG.
+  function enlarge(svg) {
+    var doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    var el = doc.documentElement;
     var box = (el.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
     var width = parseFloat(el.getAttribute('width')) || box[2];
     var height = parseFloat(el.getAttribute('height')) || box[3];
     if (!(width > 0 && height > 0)) throw new Error('Ketcher returned an image with no size.');
-    return { width: width, height: height };
+
+    var scale = Math.max(1, Math.min(IMAGE_SCALE, MAX_IMAGE_PX / Math.max(width, height)));
+    if (!el.hasAttribute('viewBox')) el.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    el.setAttribute('width', Math.round(width * scale));
+    el.setAttribute('height', Math.round(height * scale));
+    return { svg: new XMLSerializer().serializeToString(doc), size: { width: width, height: height } };
   }
 
   function toDataUrl(blob) {
@@ -118,11 +129,12 @@
     }
 
     var blob = await api.generateImage(ket, { outputFormat: 'svg', backgroundColor: '255, 255, 255' });
-    var size = svgSize(await blob.text());
+    var picture = enlarge(await blob.text());
+    var size = picture.size;
     return {
       data: JSON.stringify({ type: TYPE, version: VERSION, ket: ket, smiles: smiles, natural: size }),
       smiles: smiles,
-      image: await toDataUrl(new Blob([blob], { type: 'image/svg+xml' })),
+      image: await toDataUrl(new Blob([picture.svg], { type: 'image/svg+xml' })),
       width: size.width,
       height: size.height
     };

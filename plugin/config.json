@@ -1,7 +1,7 @@
 {
   "name": "Ketcher Chemistry",
   "guid": "asc.{7C0E4B52-3D1F-4E7A-9B86-5A2D61F0C8E3}",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minVersion": "8.0.0",
   "variations": [
     {

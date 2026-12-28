@@ -66,8 +66,10 @@ def main():
             z.extractall(new, [n for n in z.namelist() if not UNUSED.search(n)])
         if not (new / "index.html").is_file():
             sys.exit("Unexpected archive layout: no index.html")
-        (new / "LICENSE").write_bytes(
-            get(f"https://raw.githubusercontent.com/epam/ketcher/v{pin['version']}/LICENSE"))
+        # The release zip omits these, and redistributing Ketcher requires them.
+        for name in ("LICENSE", "NOTICE"):
+            (new / name).write_bytes(
+                get(f"https://raw.githubusercontent.com/epam/ketcher/v{pin['version']}/{name}"))
         if TARGET.exists():
             shutil.move(TARGET, Path(tmp) / "old")
         shutil.move(new, TARGET)
